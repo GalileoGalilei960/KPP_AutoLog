@@ -129,6 +129,23 @@ class FirebaseAuthRestRepository implements AuthRepository {
       }
     }
 
+    // Надсилаємо лист підтвердження email (ФВ 1)
+    if (user.idToken != null) {
+      try {
+        final verifyUrl = Uri.parse(
+          '$_authEndpoint/accounts:sendOobCode?key=${FirebaseConfig.apiKey}',
+        );
+        await _client.post(
+          verifyUrl,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'requestType': 'VERIFY_EMAIL',
+            'idToken': user.idToken,
+          }),
+        );
+      } catch (_) {}
+    }
+
     await _saveUser(user);
   }
 

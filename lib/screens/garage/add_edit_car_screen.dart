@@ -1,9 +1,15 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/universal_image.dart';
 import '../../data/models/vehicle.dart';
+import '../../data/repositories/storage_repository.dart';
 
 class AddEditCarScreen extends StatefulWidget {
   final Vehicle? vehicle;
@@ -31,6 +37,7 @@ class _AddEditCarScreenState extends State<AddEditCarScreen> {
   late String _selectedFuel;
   late bool _isActive;
   String? _photoUrl;
+  bool _isUploadingPhoto = false;
 
   final List<String> _fuelTypes = const [
     'Дизель',
@@ -93,6 +100,51 @@ class _AddEditCarScreenState extends State<AddEditCarScreen> {
     );
 
     Navigator.of(context).pop(vehicle);
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.image,
+    );
+    if (picked.isEmpty || !mounted) return;
+
+    final filePath = picked.first.path;
+    if (filePath == null) return;
+
+    setState(() => _isUploadingPhoto = true);
+    try {
+      final storage = context.read<StorageRepository>();
+      final result = await storage.uploadLocalFile(
+        folder: 'vehicles',
+        file: File(filePath),
+      );
+      if (!mounted) return;
+      setState(() => _photoUrl = result.url);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.isCloudUrl
+                ? 'Фото завантажено у хмарне сховище Supabase'
+                : 'Фото збережено локально (Supabase не налаштовано)',
+          ),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не вдалося завантажити фото: $e'),
+          backgroundColor: AppColors.dangerText,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+      }
+    }
   }
 
   @override
@@ -175,18 +227,13 @@ class _AddEditCarScreenState extends State<AddEditCarScreen> {
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    if (_photoUrl != null && _photoUrl!.isNotEmpty)
-                                      Image.asset(
-                                        _photoUrl!,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) => const Center(
-                                          child: Icon(Icons.directions_car, size: 64, color: Colors.black26),
-                                        ),
-                                      )
-                                    else
-                                      const Center(
+                                    UniversalImage(
+                                      source: _photoUrl,
+                                      fit: BoxFit.cover,
+                                      fallbackBuilder: (_) => const Center(
                                         child: Icon(Icons.directions_car, size: 64, color: Colors.black26),
                                       ),
+                                    ),
                                     Positioned(
                                       bottom: 10,
                                       right: 10,
@@ -196,16 +243,15 @@ class _AddEditCarScreenState extends State<AddEditCarScreen> {
                                           foregroundColor: AppColors.textPrimary,
                                           elevation: 2,
                                         ),
-                                        onPressed: () {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(
-                                              content: Text('Фото збережено для демонстрації'),
-                                              duration: Duration(seconds: 1),
-                                            ),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.upload_file, size: 16),
-                                        label: const Text('Завантажити фото'),
+                                        onPressed: _isUploadingPhoto ? null : _pickAndUploadPhoto,
+                                        icon: _isUploadingPhoto
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : const Icon(Icons.upload_file, size: 16),
+                                        label: Text(_isUploadingPhoto ? 'Завантаження...' : 'Завантажити фото'),
                                       ),
                                     ),
                                   ],

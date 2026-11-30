@@ -4,6 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/auth/login_bloc.dart';
 import '../../blocs/auth/login_event.dart';
 import '../../blocs/auth/login_state.dart';
+import '../../blocs/garage/garage_bloc.dart';
+import '../../blocs/garage/garage_event.dart';
+import '../../blocs/history/history_bloc.dart';
+import '../../blocs/history/history_event.dart';
+import '../../blocs/profile/profile_bloc.dart';
+import '../../blocs/profile/profile_event.dart';
+import '../../blocs/reminders/reminders_bloc.dart';
+import '../../blocs/reminders/reminders_event.dart';
 import '../../core/auth/auth_scope.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/services/analytics_service.dart';
@@ -98,6 +106,10 @@ class _LoginFormViewState extends State<_LoginFormView> {
     return BlocConsumer<LoginBloc, LoginState>(
       listener: (context, state) {
         if (state is LoginSuccess) {
+          context.read<GarageBloc>().add(const LoadVehicles());
+          context.read<HistoryBloc>().add(const LoadRecords());
+          context.read<ProfileBloc>().add(const LoadProfile());
+          context.read<RemindersBloc>().add(const LoadReminders());
           Navigator.of(context).pushReplacementNamed(AppRoutes.home);
         }
       },

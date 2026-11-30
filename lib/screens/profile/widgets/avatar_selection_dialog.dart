@@ -1,8 +1,13 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../data/repositories/storage_repository.dart';
 
 /// Діалог для вибору готового аватара або введення власного HTTPS-посилання з попереднім переглядом.
 /// Відповідає вимогам Завдання 4.b (стор. 15 методички).
@@ -35,6 +40,7 @@ class _AvatarSelectionDialogState extends State<AvatarSelectionDialog> {
   late final TextEditingController _customUrlController;
   final _formKey = GlobalKey<FormState>();
   String? _selectedUrl;
+  bool _isUploading = false;
 
   @override
   void initState() {
@@ -74,6 +80,44 @@ class _AvatarSelectionDialogState extends State<AvatarSelectionDialog> {
       Navigator.of(context).pop(_customUrlController.text.trim());
     } else {
       Navigator.of(context).pop(_selectedUrl);
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.image,
+    );
+    if (picked.isEmpty || !mounted) return;
+    final path = picked.first.path;
+    if (path == null) return;
+
+    setState(() => _isUploading = true);
+    try {
+      final storage = context.read<StorageRepository>();
+      final result = await storage.uploadLocalFile(
+        folder: 'avatars',
+        file: File(path),
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedUrl = result.url;
+        if (result.isCloudUrl) {
+          _customUrlController.text = result.url;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Помилка завантаження аватара: $e'),
+          backgroundColor: AppColors.dangerText,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
     }
   }
 
@@ -199,7 +243,24 @@ class _AvatarSelectionDialogState extends State<AvatarSelectionDialog> {
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _isUploading ? null : _pickAndUploadAvatar,
+                      icon: _isUploading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.upload_file, size: 18),
+                      label: Text(_isUploading
+                          ? 'Завантаження у хмару...'
+                          : 'Завантажити фото з пристрою'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   const Text(
                     'Або введіть власне HTTPS-посилання:',

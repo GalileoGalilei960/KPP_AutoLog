@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/garage/garage_bloc.dart';
+import '../../blocs/garage/garage_event.dart';
 import '../../blocs/garage/garage_state.dart';
 import '../../blocs/history/history_bloc.dart';
 import '../../blocs/history/history_event.dart';
@@ -43,6 +44,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     if (result != null && context.mounted) {
       context.read<HistoryBloc>().add(AddRecordEvent(result));
+      if (activeCar != null && result.mileageAtService > activeCar.currentMileage) {
+        context.read<GarageBloc>().add(
+              UpdateVehicleEvent(
+                activeCar.copyWith(currentMileage: result.mileageAtService),
+              ),
+            );
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Запис "${result.title}" додано!'),

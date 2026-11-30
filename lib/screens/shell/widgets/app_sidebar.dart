@@ -22,6 +22,7 @@ class AppSidebar extends StatelessWidget {
       _NavItemData(icon: Icons.warehouse_outlined, selectedIcon: Icons.warehouse, label: 'Гараж'),
       _NavItemData(icon: Icons.history_outlined, selectedIcon: Icons.history, label: 'Історія'),
       _NavItemData(icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Профіль'),
+      _NavItemData(icon: Icons.notifications_outlined, selectedIcon: Icons.notifications, label: 'Нагадування'),
     ];
 
     return Container(
@@ -66,12 +67,15 @@ class AppSidebar extends StatelessWidget {
                         color: isSelected ? AppColors.primary : AppColors.textSecondary,
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        item.label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     ],

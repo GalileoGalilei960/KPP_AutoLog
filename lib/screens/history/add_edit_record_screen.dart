@@ -1,9 +1,14 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../data/models/maintenance_record.dart';
+import '../../data/repositories/storage_repository.dart';
 
 class AddEditRecordScreen extends StatefulWidget {
   final MaintenanceRecord? record;
@@ -35,6 +40,7 @@ class _AddEditRecordScreenState extends State<AddEditRecordScreen> {
   late String _selectedCategory;
   late DateTime _selectedDate;
   late List<String> _receipts;
+  bool _isUploadingReceipt = false;
 
   final List<String> _categories = const ['ТО', 'Ремонт', 'Паливо', 'Деталі'];
 
@@ -56,7 +62,7 @@ class _AddEditRecordScreenState extends State<AddEditRecordScreen> {
 
     _selectedCategory = r?.category ?? 'Ремонт';
     _selectedDate = r?.serviceDate ?? DateTime.now();
-    _receipts = List<String>.from(r?.receiptPhotosUrls ?? ['Чек за деталі (1.2 МБ)', 'Акт робіт (0.9 МБ)']);
+    _receipts = List<String>.from(r?.receiptPhotosUrls ?? const []);
   }
 
   @override
@@ -109,6 +115,52 @@ class _AddEditRecordScreenState extends State<AddEditRecordScreen> {
     final month = date.month.toString().padLeft(2, '0');
     final year = date.year;
     return '$day.$month.$year';
+  }
+
+  Future<void> _pickAndUploadReceipt() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    );
+    if (picked.isEmpty || !mounted) return;
+
+    final filePath = picked.first.path;
+    if (filePath == null) return;
+
+    setState(() => _isUploadingReceipt = true);
+    try {
+      final storage = context.read<StorageRepository>();
+      final result = await storage.uploadLocalFile(
+        folder: 'receipts',
+        file: File(filePath),
+      );
+      if (!mounted) return;
+      setState(() => _receipts.add(result.url));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.isCloudUrl
+                ? 'Чек "${result.fileName}" завантажено у хмарне сховище'
+                : 'Чек "${result.fileName}" збережено локально',
+          ),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Помилка завантаження файлу: $e'),
+          backgroundColor: AppColors.dangerText,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingReceipt = false);
+      }
+    }
   }
 
   @override
@@ -347,13 +399,15 @@ class _AddEditRecordScreenState extends State<AddEditRecordScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   ElevatedButton.icon(
-                                    onPressed: () {
-                                      setState(() {
-                                        _receipts.add('Чек #${_receipts.length + 1}.png');
-                                      });
-                                    },
-                                    icon: const Icon(Icons.add_photo_alternate, size: 16),
-                                    label: const Text('Додати чек'),
+                                    onPressed: _isUploadingReceipt ? null : _pickAndUploadReceipt,
+                                    icon: _isUploadingReceipt
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : const Icon(Icons.add_photo_alternate, size: 16),
+                                    label: Text(_isUploadingReceipt ? 'Завантаження...' : 'Додати чек'),
                                   ),
                                 ],
                               ),
@@ -385,15 +439,22 @@ class _AddEditRecordScreenState extends State<AddEditRecordScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.receipt_long, size: 16, color: AppColors.primary),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            item,
-                                            style: const TextStyle(fontSize: 12.5),
-                                          ),
-                                        ],
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.receipt_long, size: 16, color: AppColors.primary),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                item.startsWith('http') || item.startsWith('/')
+                                                    ? Uri.tryParse(item)?.pathSegments.lastOrNull ?? item
+                                                    : item,
+                                                style: const TextStyle(fontSize: 12.5),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.close, size: 16, color: AppColors.dangerText),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/universal_image.dart';
 import '../../data/models/maintenance_record.dart';
 
 class RecordDetailDialog extends StatelessWidget {
@@ -192,24 +194,51 @@ class RecordDetailDialog extends StatelessWidget {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 10,
+                  runSpacing: 8,
                   children: record.receiptPhotosUrls.map((photo) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.receipt_outlined, size: 16, color: AppColors.primary),
-                          const SizedBox(width: 6),
-                          Text(
-                            photo,
-                            style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                    final isLink = photo.startsWith('http://') ||
+                        photo.startsWith('https://') ||
+                        photo.startsWith('/');
+                    final label = isLink
+                        ? (Uri.tryParse(photo)?.pathSegments.lastOrNull ?? photo)
+                        : photo;
+
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: isLink ? () => _openReceipt(context, photo, label) : null,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isLink ? AppColors.primary.withValues(alpha: 0.4) : AppColors.border,
                           ),
-                        ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isLink ? Icons.image_outlined : Icons.receipt_outlined,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                label,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isLink ? AppColors.primary : AppColors.textPrimary,
+                                  fontWeight: isLink ? FontWeight.w500 : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }).toList(),
@@ -259,5 +288,72 @@ class RecordDetailDialog extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openReceipt(
+    BuildContext context,
+    String source,
+    String label,
+  ) async {
+    final lower = source.toLowerCase();
+    final isImage = lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp');
+
+    if (isImage) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640, maxHeight: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: UniversalImage(
+                        source: source,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri.tryParse(source);
+    if (uri != null && (uri.isScheme('http') || uri.isScheme('https'))) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 }

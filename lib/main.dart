@@ -7,15 +7,24 @@ import 'blocs/history/history_bloc.dart';
 import 'blocs/history/history_event.dart';
 import 'blocs/profile/profile_bloc.dart';
 import 'blocs/profile/profile_event.dart';
+import 'blocs/reminders/reminders_bloc.dart';
+import 'blocs/reminders/reminders_event.dart';
 import 'core/auth/auth_scope.dart';
 import 'core/routes/app_routes.dart';
 import 'core/services/analytics_service.dart';
 import 'core/services/crashlytics_service.dart';
+import 'core/services/firestore_rest_client.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/firebase_auth_rest_repository.dart';
+import 'data/repositories/firestore_maintenance_repository.dart';
+import 'data/repositories/firestore_reminders_repository.dart';
+import 'data/repositories/firestore_settings_repository.dart';
+import 'data/repositories/firestore_vehicles_repository.dart';
 import 'data/repositories/maintenance_repository.dart';
+import 'data/repositories/reminders_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'data/repositories/storage_repository.dart';
 import 'data/repositories/vehicles_repository.dart';
 
 void main(List<String> args) async {
@@ -80,9 +89,12 @@ void main(List<String> args) async {
   // Створюємо всі репозиторії в main() — поза деревом віджетів,
   // щоб уникнути помилки "Tried to listen to an InheritedWidget in a
   // life-cycle that will never be called again"
-  final vehiclesRepository = LocalVehiclesRepository();
-  final maintenanceRepository = LocalMaintenanceRepository();
-  final settingsRepository = LocalSettingsRepository();
+  final firestoreClient = FirestoreRestClient(authRepository: authRepository);
+  final vehiclesRepository = FirestoreVehiclesRepository(client: firestoreClient);
+  final maintenanceRepository = FirestoreMaintenanceRepository(client: firestoreClient);
+  final settingsRepository = FirestoreSettingsRepository(client: firestoreClient);
+  final remindersRepository = FirestoreRemindersRepository(client: firestoreClient);
+  final storageRepository = SupabaseStorageRepository();
 
   runApp(
     AuthScope(
@@ -93,7 +105,9 @@ void main(List<String> args) async {
         vehiclesRepository: vehiclesRepository,
         maintenanceRepository: maintenanceRepository,
         settingsRepository: settingsRepository,
+        remindersRepository: remindersRepository,
         authRepository: authRepository,
+        storageRepository: storageRepository,
       ),
     ),
   );
@@ -104,7 +118,9 @@ class AutoLogApp extends StatelessWidget {
   final VehiclesRepository vehiclesRepository;
   final MaintenanceRepository maintenanceRepository;
   final SettingsRepository settingsRepository;
+  final RemindersRepository? remindersRepository;
   final AuthRepository authRepository;
+  final StorageRepository? storageRepository;
 
   const AutoLogApp({
     super.key,
@@ -112,12 +128,21 @@ class AutoLogApp extends StatelessWidget {
     required this.vehiclesRepository,
     required this.maintenanceRepository,
     required this.settingsRepository,
+    this.remindersRepository,
     required this.authRepository,
+    this.storageRepository,
   });
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
+    final resolvedStorage = storageRepository ?? SupabaseStorageRepository();
+    final resolvedReminders = remindersRepository ?? LocalRemindersRepository();
+
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<StorageRepository>.value(value: resolvedStorage),
+      ],
+      child: MultiBlocProvider(
       providers: [
         BlocProvider<GarageBloc>(
           create: (_) => GarageBloc(
@@ -135,6 +160,11 @@ class AutoLogApp extends StatelessWidget {
             settingsRepository: settingsRepository,
           )..add(const LoadProfile()),
         ),
+        BlocProvider<RemindersBloc>(
+          create: (_) => RemindersBloc(
+            remindersRepository: resolvedReminders,
+          )..add(const LoadReminders()),
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -147,6 +177,7 @@ class AutoLogApp extends StatelessWidget {
             AppRoutes.onGenerateRoute(RouteSettings(name: initialRouteName)),
           ];
         },
+      ),
       ),
     );
   }

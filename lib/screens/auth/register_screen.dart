@@ -81,7 +81,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Акаунт успішно зареєстровано! Ласкаво просимо.'),
+            content: Text('Акаунт зареєстровано! Лист із підтвердженням надіслано на email.'),
             backgroundColor: AppColors.primary,
             behavior: SnackBarBehavior.floating,
           ),

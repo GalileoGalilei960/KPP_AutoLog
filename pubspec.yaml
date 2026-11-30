@@ -39,6 +39,8 @@ dependencies:
     crypto: ^3.0.8
     url_launcher: ^6.3.3
     flutter_bloc: ^9.1.1
+    dio: ^5.11.1
+    file_picker: ^13.4.1
 
 dev_dependencies:
     flutter_test:

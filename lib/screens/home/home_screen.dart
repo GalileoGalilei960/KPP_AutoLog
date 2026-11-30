@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/garage/garage_bloc.dart';
+import '../../blocs/garage/garage_event.dart';
 import '../../blocs/garage/garage_state.dart';
+import '../../blocs/history/history_bloc.dart';
+import '../../blocs/history/history_event.dart';
+import '../../blocs/reminders/reminders_bloc.dart';
+import '../../blocs/reminders/reminders_state.dart';
 import '../../core/services/analytics_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/models/maintenance_record.dart';
+import '../../data/models/service_reminder.dart';
+import '../../data/models/vehicle.dart';
+import '../history/add_edit_record_screen.dart';
 import 'widgets/active_car_card.dart';
 import 'widgets/attention_needed_card.dart';
 
@@ -27,36 +36,102 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _onMileageClick(BuildContext context) {
+  Future<void> _onMileageClick(BuildContext context, Vehicle? activeCar) async {
+    if (activeCar == null) {
+      _showNotice(context, 'Спочатку додайте автомобіль у гараж');
+      return;
+    }
     AnalyticsService.instance.logVehicleAction(
       action: 'update_mileage',
-      detail: 'Audi A6',
+      detail: activeCar.displayName,
     );
-    _showNotice(context, 'Оновлення пробігу...');
+
+    final ctrl = TextEditingController(text: '${activeCar.currentMileage}');
+    final formKey = GlobalKey<FormState>();
+
+    final newMileage = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Оновити пробіг — ${activeCar.displayName}'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Поточний пробіг (км)',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) {
+              final parsed = int.tryParse((v ?? '').trim());
+              if (parsed == null || parsed < 0) {
+                return 'Введіть коректний пробіг';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Скасувати'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.of(ctx).pop(int.parse(ctrl.text.trim()));
+            },
+            child: const Text('Зберегти'),
+          ),
+        ],
+      ),
+    );
+
+    if (newMileage != null && context.mounted) {
+      context.read<GarageBloc>().add(
+            UpdateVehicleEvent(activeCar.copyWith(currentMileage: newMileage)),
+          );
+      _showNotice(context, 'Пробіг оновлено до $newMileage км');
+    }
   }
 
-  void _onMaintenanceClick(BuildContext context) {
+  Future<void> _onMaintenanceClick(BuildContext context, Vehicle? activeCar) async {
     AnalyticsService.instance.logVehicleAction(
       action: 'add_maintenance',
-      detail: 'Audi A6',
+      detail: activeCar?.displayName ?? 'none',
     );
-    _showNotice(context, 'Додавання запису ТО...');
+    final result = await Navigator.of(context).push<MaintenanceRecord>(
+      MaterialPageRoute(
+        builder: (_) => AddEditRecordScreen(
+          defaultVehicleId: activeCar?.id,
+          vehicleName: activeCar?.displayName,
+          currentMileage: activeCar?.currentMileage,
+        ),
+      ),
+    );
+    if (result != null && context.mounted) {
+      context.read<HistoryBloc>().add(AddRecordEvent(result));
+      if (activeCar != null && result.mileageAtService > activeCar.currentMileage) {
+        context.read<GarageBloc>().add(
+              UpdateVehicleEvent(
+                activeCar.copyWith(currentMileage: result.mileageAtService),
+              ),
+            );
+      }
+      _showNotice(context, 'Запис "${result.title}" додано до історії!');
+    }
   }
 
-  void _onOilChangeClick(BuildContext context) {
+  void _onScheduleReminder(BuildContext context, ServiceReminder reminder) {
     AnalyticsService.instance.logVehicleAction(
-      action: 'schedule_oil_change',
-      detail: 'Audi A6',
+      action: 'schedule_reminder',
+      detail: reminder.title,
     );
-    _showNotice(context, 'Запис на заміну оливи');
-  }
-
-  void _onDiagnosticsClick(BuildContext context) {
-    AnalyticsService.instance.logVehicleAction(
-      action: 'schedule_diagnostics',
-      detail: 'Audi A6',
-    );
-    _showNotice(context, 'Запис на діагностику ходової');
+    if (onNavigateToReminders != null) {
+      onNavigateToReminders!();
+    } else {
+      _showNotice(context, 'Запис на: ${reminder.title}');
+    }
   }
 
   @override
@@ -65,6 +140,13 @@ class HomeScreen extends StatelessWidget {
     final activeCar = garageBloc != null && garageBloc.state is GarageLoaded
         ? (garageBloc.state as GarageLoaded).activeVehicle
         : null;
+
+    final remindersBloc = context.watch<RemindersBloc?>();
+    final activeReminders =
+        remindersBloc != null && remindersBloc.state is RemindersLoaded
+            ? (remindersBloc.state as RemindersLoaded)
+                .activeForVehicle(activeCar?.id)
+            : <ServiceReminder>[];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -174,8 +256,8 @@ class HomeScreen extends StatelessWidget {
                       flex: 6,
                       child: ActiveCarCard(
                         vehicle: activeCar,
-                        onUpdateMileage: () => _onMileageClick(context),
-                        onAddMaintenance: () => _onMaintenanceClick(context),
+                        onUpdateMileage: () => _onMileageClick(context, activeCar),
+                        onAddMaintenance: () => _onMaintenanceClick(context, activeCar),
                         onOpenGarage: onNavigateToGarage,
                         onOpenReminders: onNavigateToReminders,
                       ),
@@ -185,8 +267,9 @@ class HomeScreen extends StatelessWidget {
                     Expanded(
                       flex: 4,
                       child: AttentionNeededCard(
-                        onScheduleOilChange: () => _onOilChangeClick(context),
-                        onScheduleDiagnostics: () => _onDiagnosticsClick(context),
+                        vehicle: activeCar,
+                        reminders: activeReminders,
+                        onCompleteReminder: (rem) => _onScheduleReminder(context, rem),
                         onViewAllReminders: onNavigateToReminders,
                       ),
                     ),
@@ -199,15 +282,16 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   ActiveCarCard(
                     vehicle: activeCar,
-                    onUpdateMileage: () => _onMileageClick(context),
-                    onAddMaintenance: () => _onMaintenanceClick(context),
+                    onUpdateMileage: () => _onMileageClick(context, activeCar),
+                    onAddMaintenance: () => _onMaintenanceClick(context, activeCar),
                     onOpenGarage: onNavigateToGarage,
                     onOpenReminders: onNavigateToReminders,
                   ),
                   const SizedBox(height: 20),
                   AttentionNeededCard(
-                    onScheduleOilChange: () => _onOilChangeClick(context),
-                    onScheduleDiagnostics: () => _onDiagnosticsClick(context),
+                    vehicle: activeCar,
+                    reminders: activeReminders,
+                    onCompleteReminder: (rem) => _onScheduleReminder(context, rem),
                     onViewAllReminders: onNavigateToReminders,
                   ),
                 ],

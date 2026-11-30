@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/universal_image.dart';
 import '../../../data/models/vehicle.dart';
 
 class CarCard extends StatelessWidget {
@@ -35,25 +36,17 @@ class CarCard extends StatelessWidget {
                   height: 125,
                   width: double.infinity,
                   color: const Color(0xFF1E293B),
-                  child: vehicle.photoUrl != null && vehicle.photoUrl!.isNotEmpty
-                      ? Image.asset(
-                          vehicle.photoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Center(
-                            child: Icon(
-                              Icons.directions_car,
-                              size: 54,
-                              color: Colors.white54,
-                            ),
-                          ),
-                        )
-                      : const Center(
-                          child: Icon(
-                            Icons.directions_car,
-                            size: 54,
-                            color: Colors.white54,
-                          ),
-                        ),
+                  child: UniversalImage(
+                    source: vehicle.photoUrl,
+                    fit: BoxFit.cover,
+                    fallbackBuilder: (_) => const Center(
+                      child: Icon(
+                        Icons.directions_car,
+                        size: 54,
+                        color: Colors.white54,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               if (vehicle.isActive)

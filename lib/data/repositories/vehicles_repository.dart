@@ -35,9 +35,10 @@ class LocalVehiclesRepository implements VehiclesRepository {
       model: 'A8',
       year: 2003,
       fuelType: 'Дизель',
-      plateNumber: 'BC 5522 AA',
+      plateNumber: 'BC 0177 TH',
       currentMileage: 220000,
       vin: 'WAUZZZ4E84N001234',
+      photoUrl: 'assets/images/audi_a8.jpg',
       notes: '4.2 TDI quattro, пневмопідвіска.',
       isActive: false,
       updatedAt: DateTime(2026, 9, 15),
@@ -51,6 +52,7 @@ class LocalVehiclesRepository implements VehiclesRepository {
       plateNumber: 'BC 0141 TB',
       currentMileage: 170000,
       vin: 'JM3KE2DY6F0123456',
+      photoUrl: 'assets/images/mazda_cx5.jpg',
       notes: '2.2 SkyActiv-D, повний привід.',
       isActive: false,
       updatedAt: DateTime(2026, 8, 20),
@@ -66,6 +68,7 @@ class LocalVehiclesRepository implements VehiclesRepository {
         final List<dynamic> list = jsonDecode(dataStr);
         final vehicles = list
             .map((item) => Vehicle.fromJson(item as Map<String, dynamic>))
+            .map(withDefaultPhoto)
             .toList();
         if (vehicles.isNotEmpty) {
           return vehicles;
@@ -139,6 +142,14 @@ class LocalVehiclesRepository implements VehiclesRepository {
       (v) => v.isActive,
       orElse: () => list.first,
     );
+  }
+
+  static Vehicle withDefaultPhoto(Vehicle v) {
+    if (v.photoUrl != null && v.photoUrl!.isNotEmpty) return v;
+    if (v.id == 'car_1') return v.copyWith(photoUrl: 'assets/images/golf.jpg');
+    if (v.id == 'car_2') return v.copyWith(photoUrl: 'assets/images/audi_a8.jpg');
+    if (v.id == 'car_3') return v.copyWith(photoUrl: 'assets/images/mazda_cx5.jpg');
+    return v;
   }
 
   Future<void> _saveToStorage(List<Vehicle> list) async {

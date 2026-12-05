@@ -26,7 +26,10 @@ class FirestoreVehiclesRepository implements VehiclesRepository {
       try {
         final docs = await _client.getCollection(_collectionPath(uid));
         if (docs.isNotEmpty) {
-          final vehicles = docs.map(Vehicle.fromJson).toList();
+          final vehicles = docs
+              .map(Vehicle.fromJson)
+              .map(LocalVehiclesRepository.withDefaultPhoto)
+              .toList();
           vehicles.sort((a, b) => (b.updatedAt ?? DateTime(2000))
               .compareTo(a.updatedAt ?? DateTime(2000)));
           return vehicles;

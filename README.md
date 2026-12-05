@@ -16,5 +16,19 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
-start script
-flutter run -d linux --dart-define-from-file=secrets.json
+## Запуск середовищ (dev / prod)
+
+Запуск у режимі розробки (`dev` — банер `DEV`, діагностичне логування, назва `AutoLog (DEV)`):
+```bash
+flutter run -d linux -t lib/main_dev.dart --dart-define-from-file=config/env.dev.json --dart-define-from-file=secrets.json
+```
+
+Запуск у `production`-режимі (`prod` — без банера та зайвого логування, назва `AutoLog`):
+```bash
+flutter run -d linux -t lib/main_prod.dart --dart-define-from-file=config/env.prod.json --dart-define-from-file=secrets.json
+```
+
+Збирання релізної версії для Linux:
+```bash
+flutter build linux --release -t lib/main_prod.dart --dart-define-from-file=config/env.prod.json --dart-define-from-file=secrets.json
+```

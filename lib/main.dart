@@ -10,6 +10,7 @@ import 'blocs/profile/profile_event.dart';
 import 'blocs/reminders/reminders_bloc.dart';
 import 'blocs/reminders/reminders_event.dart';
 import 'core/auth/auth_scope.dart';
+import 'core/config/app_config.dart';
 import 'core/routes/app_routes.dart';
 import 'core/services/analytics_service.dart';
 import 'core/services/crashlytics_service.dart';
@@ -27,8 +28,26 @@ import 'data/repositories/settings_repository.dart';
 import 'data/repositories/storage_repository.dart';
 import 'data/repositories/vehicles_repository.dart';
 
-void main(List<String> args) async {
+Future<void> main(List<String> args) async {
+  await runAutoLogApp(args);
+}
+
+/// Ініціалізує конфігурацію середовища та запускає застосунок AutoLog.
+Future<void> runAutoLogApp(
+  List<String> args, {
+  String defaultEnv = 'dev',
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppConfig.configure(defaultEnv: defaultEnv);
+
+  if (AppConfig.enableLogging) {
+    debugPrint(
+      '[AppConfig] env=${AppConfig.appEnv}, '
+      'name=${AppConfig.appName}, '
+      'apiBaseUrl=${AppConfig.apiBaseUrl}, '
+      'banner=${AppConfig.showEnvBanner}',
+    );
+  }
 
   CrashlyticsService.instance.initialize();
 
@@ -168,7 +187,7 @@ class AutoLogApp extends StatelessWidget {
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'AutoLog',
+        title: AppConfig.appName,
         theme: AppTheme.lightTheme,
         initialRoute: initialRoute,
         onGenerateRoute: AppRoutes.onGenerateRoute,
@@ -176,6 +195,18 @@ class AutoLogApp extends StatelessWidget {
           return [
             AppRoutes.onGenerateRoute(RouteSettings(name: initialRouteName)),
           ];
+        },
+        builder: (context, child) {
+          final content = child ?? const SizedBox.shrink();
+          if (!AppConfig.showEnvBanner) {
+            return content;
+          }
+          return Banner(
+            message: AppConfig.appEnv.toUpperCase(),
+            location: BannerLocation.topEnd,
+            color: const Color(0xFFD97706),
+            child: content,
+          );
         },
       ),
       ),
